@@ -3,6 +3,12 @@
 #   - RustFS      -> S3-compatible object storage for the warehouse (data + metadata files)
 #   - create-bucket (one-shot) -> creates the "warehouse" bucket once RustFS is up
 #
+# Optional, with `docker compose --profile polaris up -d`:
+#   - polaris-db-schema (one-shot) -> creates the polaris_schema schema in Postgres
+#   - polaris-bootstrap (one-shot) -> creates Polaris's tables in it + the root credentials
+#   - polaris   -> Iceberg REST catalog on :8181, storing its state in the same Postgres database
+#                  (schema polaris_schema, separate from the SQL catalog's tables in public)
+#
 # Credentials are for local experiments only.
 
 services:
@@ -55,6 +61,67 @@ services:
         aws --endpoint-url http://rustfs:9000 s3 mb s3://warehouse 2>/dev/null || true
         echo "bucket ready:"; aws --endpoint-url http://rustfs:9000 s3 ls
     restart: "no"
+
+  polaris-db-schema:
+    # Polaris does not create its Postgres schema itself: it must exist before bootstrapping
+    image: postgres:17
+    profiles: ["polaris"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: iceberg
+    command: ["psql", "-h", "postgres", "-U", "iceberg", "-d", "iceberg",
+              "-c", "CREATE SCHEMA IF NOT EXISTS polaris_schema"]
+    restart: "no"
+
+  polaris-bootstrap:
+    image: apache/polaris-admin-tool:1.9.1
+    profiles: ["polaris"]
+    depends_on:
+      polaris-db-schema:
+        condition: service_completed_successfully
+    environment:
+      POLARIS_PERSISTENCE_TYPE: relational-jdbc
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/iceberg
+      QUARKUS_DATASOURCE_USERNAME: iceberg
+      QUARKUS_DATASOURCE_PASSWORD: iceberg
+    # realm POLARIS, root principal with client id "root" and secret "s3cr3t"
+    command: ["bootstrap", "--realm=POLARIS", "--credential=POLARIS,root,s3cr3t"]
+    restart: "no"
+
+  polaris:
+    image: apache/polaris:1.9.1
+    container_name: iceberg-polaris
+    profiles: ["polaris"]
+    depends_on:
+      polaris-bootstrap:
+        condition: service_completed_successfully
+      rustfs:
+        condition: service_started
+    environment:
+      POLARIS_PERSISTENCE_TYPE: relational-jdbc
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/iceberg
+      QUARKUS_DATASOURCE_USERNAME: iceberg
+      QUARKUS_DATASOURCE_PASSWORD: iceberg
+      POLARIS_REALM_CONTEXT_REALMS: POLARIS
+      QUARKUS_OTEL_SDK_DISABLED: "true"
+      # Polaris's own S3 credentials: it uses them to vend short-lived credentials to clients
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: rustfsadmin
+      AWS_SECRET_ACCESS_KEY: rustfsadmin
+      # allow purge_table (drop + delete files), used by step 1
+      polaris.features."DROP_WITH_PURGE_ENABLED": "true"
+      polaris.readiness.ignore-severe-issues: "true"
+    ports:
+      - "8181:8181" # Iceberg REST API + management API
+      - "8182:8182" # health checks
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8182/q/health"]
+      interval: 2s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
 
 volumes:
   postgres-data:

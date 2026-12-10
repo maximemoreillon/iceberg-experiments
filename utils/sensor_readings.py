@@ -1,4 +1,4 @@
-"""Definition of the example table `learn.readings`: temperature readings from sensors.
+"""Definition of the example table `iot.sensor_readings`: temperature readings from sensors.
 
 Imported by every step script so they all agree on what the table looks like.
 """
@@ -6,13 +6,11 @@ Imported by every step script so they all agree on what the table looks like.
 from datetime import datetime
 
 import pyarrow as pa
-from pyiceberg.partitioning import PartitionField, PartitionSpec
 from pyiceberg.schema import Schema
-from pyiceberg.transforms import DayTransform
 from pyiceberg.types import DoubleType, NestedField, StringType, TimestampType
 
-NAMESPACE = "learn"
-TABLE_NAME = "readings"
+NAMESPACE = "iot"
+TABLE_NAME = "sensor_readings"
 TABLE = f"{NAMESPACE}.{TABLE_NAME}"
 
 # Iceberg tracks columns by ID (the first number), not by name.
@@ -21,11 +19,6 @@ SCHEMA = Schema(
     NestedField(1, "sensor_id", StringType(), required=True),
     NestedField(2, "ts", TimestampType(), required=True),
     NestedField(3, "temperature", DoubleType()),  # degrees Celsius
-)
-
-# Hidden partitioning: files are grouped by day(ts), but queries only ever filter on ts.
-PARTITION_SPEC = PartitionSpec(
-    PartitionField(source_id=2, field_id=1000, transform=DayTransform(), name="ts_day")
 )
 
 

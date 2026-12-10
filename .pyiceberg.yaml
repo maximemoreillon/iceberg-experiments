@@ -1,0 +1,32 @@
+# PyIceberg configuration: the catalogs the scripts can use.
+# Every script calls load_catalog(), which uses the catalog named by default-catalog.
+#
+# PyIceberg reads this file from the current directory, so run the scripts from this folder,
+# e.g. `python step1_create_table.py`.
+# (A .pyiceberg.yaml in your home directory, or in $PYICEBERG_HOME, would take precedence.)
+
+default-catalog: polaris # sql | polaris
+
+catalog:
+  # Demo 1: PyIceberg talks to Postgres directly. Each table is one row in iceberg_tables,
+  # holding the location of its current metadata.json. Tables go under s3://warehouse/<namespace>/.
+  sql:
+    type: sql
+    uri: postgresql+psycopg2://iceberg:iceberg@localhost:5432/iceberg
+    warehouse: s3://warehouse
+    s3.endpoint: http://localhost:9000
+    s3.access-key-id: rustfsadmin
+    s3.secret-access-key: rustfsadmin
+    s3.region: us-east-1
+    s3.path-style-access: "true" # RustFS serves buckets as paths, not subdomains
+
+  # Demo 2: Polaris, an Iceberg REST catalog (needs `docker compose --profile polaris up -d`
+  # and `python polaris/setup_catalog.py` once). No database password and no S3 keys here: the client id
+  # and secret are exchanged for an OAuth2 token, and Polaris hands out temporary S3 credentials
+  # for each table. Tables go under s3://warehouse/polaris/<namespace>/.
+  polaris:
+    type: rest
+    uri: http://localhost:8181/api/catalog
+    warehouse: lab # for Polaris, "warehouse" is the catalog name
+    credential: root:s3cr3t # client id:secret, bootstrapped in docker-compose.yml
+    scope: PRINCIPAL_ROLE:ALL

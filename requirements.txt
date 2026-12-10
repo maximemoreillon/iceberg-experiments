@@ -1,1 +1,2 @@
-pyiceberg[sql-postgres,pyarrow,s3fs,pyiceberg-core]>=0.12,<0.13
+pyiceberg[sql-postgres,pyarrow,s3fs]>=0.12,<0.13
+duckdb>=1.4,<2

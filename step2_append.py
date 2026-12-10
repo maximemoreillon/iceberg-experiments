@@ -2,13 +2,14 @@
 
 from datetime import datetime
 
-import show
-from catalog import get_catalog
-from readings_table import TABLE, make_readings
+from pyiceberg.catalog import load_catalog
+
+from utils import show
+from utils.sensor_readings import TABLE, make_readings
 
 
 def main() -> None:
-    table = get_catalog().load_table(TABLE)
+    table = load_catalog().load_table(TABLE)
 
     show.header("Step 2a: first append (commit #1)")
     table.append(
@@ -23,7 +24,7 @@ def main() -> None:
         )
     )
     show.state(table)
-    print("-> Two data files: one per day partition (Dec 1 and Dec 2).")
+    print("-> One new Parquet file holding the 5 readings.")
 
     show.header("Step 2b: second append (commit #2)")
     table.append(
@@ -35,7 +36,7 @@ def main() -> None:
         )
     )
     show.state(table)
-    print("-> The old metadata.json is still there; the catalog simply points at a new one.")
+    print("-> A second Parquet file. The old metadata.json is still there; the catalog simply points at a new one.")
 
 
 if __name__ == "__main__":
