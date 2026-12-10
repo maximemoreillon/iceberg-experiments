@@ -1,0 +1,1 @@
+pyiceberg[sql-postgres,pyarrow,s3fs,pyiceberg-core]>=0.12,<0.13

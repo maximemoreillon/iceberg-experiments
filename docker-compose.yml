@@ -1,0 +1,61 @@
+# Local Iceberg playground:
+#   - PostgreSQL  -> Iceberg SQL/JDBC catalog (table name -> current metadata.json pointer)
+#   - RustFS      -> S3-compatible object storage for the warehouse (data + metadata files)
+#   - create-bucket (one-shot) -> creates the "warehouse" bucket once RustFS is up
+#
+# Credentials are for local experiments only.
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: iceberg-postgres
+    environment:
+      POSTGRES_USER: iceberg
+      POSTGRES_PASSWORD: iceberg
+      POSTGRES_DB: iceberg
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iceberg -d iceberg"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: iceberg-rustfs
+    environment:
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    ports:
+      - "9000:9000" # S3 API
+      - "9001:9001" # web console
+    volumes:
+      - rustfs-data:/data
+
+  create-bucket:
+    image: amazon/aws-cli:latest
+    depends_on:
+      - rustfs
+    environment:
+      AWS_ACCESS_KEY_ID: rustfsadmin
+      AWS_SECRET_ACCESS_KEY: rustfsadmin
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until aws --endpoint-url http://rustfs:9000 s3 ls >/dev/null 2>&1; do
+          echo "waiting for rustfs..."; sleep 1
+        done
+        aws --endpoint-url http://rustfs:9000 s3 mb s3://warehouse 2>/dev/null || true
+        echo "bucket ready:"; aws --endpoint-url http://rustfs:9000 s3 ls
+    restart: "no"
+
+volumes:
+  postgres-data:
+  rustfs-data:
