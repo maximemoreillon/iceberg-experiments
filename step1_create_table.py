@@ -5,7 +5,7 @@ Deletes any previous version of the table first, so you can always restart from 
 
 import show
 from catalog import get_catalog
-from events_table import NAMESPACE, PARTITION_SPEC, SCHEMA, TABLE
+from readings_table import NAMESPACE, PARTITION_SPEC, SCHEMA, TABLE
 
 
 def main() -> None:

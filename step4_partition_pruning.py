@@ -2,7 +2,7 @@
 
 import show
 from catalog import get_catalog
-from events_table import TABLE
+from readings_table import TABLE
 
 
 def main() -> None:

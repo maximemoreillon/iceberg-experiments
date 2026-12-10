@@ -8,7 +8,7 @@ from pyiceberg.table import Table
 from sqlalchemy import create_engine, text
 
 from catalog import POSTGRES_URI, S3_PROPERTIES
-from events_table import NAMESPACE, TABLE_NAME
+from readings_table import NAMESPACE, TABLE_NAME
 
 _pg = create_engine(POSTGRES_URI)
 

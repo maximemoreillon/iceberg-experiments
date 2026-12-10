@@ -4,7 +4,7 @@ from datetime import datetime
 
 import show
 from catalog import get_catalog
-from events_table import TABLE, make_events
+from readings_table import TABLE, make_readings
 
 
 def main() -> None:
@@ -12,11 +12,13 @@ def main() -> None:
 
     show.header("Step 2a: first append (commit #1)")
     table.append(
-        make_events(
+        make_readings(
             [
-                (1, datetime(2026, 12, 1, 9, 0), "alice", "login"),
-                (2, datetime(2026, 12, 1, 9, 5), "bob", "login"),
-                (3, datetime(2026, 12, 2, 14, 0), "alice", "purchase"),
+                ("kitchen", datetime(2026, 12, 1, 9, 0), 21.5),
+                ("garage", datetime(2026, 12, 1, 9, 0), 8.2),
+                ("garage", datetime(2026, 12, 1, 9, 15), 999.0),  # sensor glitch
+                ("kitchen", datetime(2026, 12, 2, 9, 0), 22.1),
+                ("garage", datetime(2026, 12, 2, 9, 0), 7.9),
             ]
         )
     )
@@ -24,7 +26,14 @@ def main() -> None:
     print("-> Two data files: one per day partition (Dec 1 and Dec 2).")
 
     show.header("Step 2b: second append (commit #2)")
-    table.append(make_events([(4, datetime(2026, 12, 3, 10, 0), "carol", "login")]))
+    table.append(
+        make_readings(
+            [
+                ("kitchen", datetime(2026, 12, 3, 9, 0), 21.8),
+                ("garage", datetime(2026, 12, 3, 9, 0), 6.5),
+            ]
+        )
+    )
     show.state(table)
     print("-> The old metadata.json is still there; the catalog simply points at a new one.")
 

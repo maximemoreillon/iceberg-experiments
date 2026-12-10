@@ -17,7 +17,7 @@ source .venv/bin/activate
 |---|---|
 | `docker-compose.yml` | Postgres on :5432, RustFS on :9000 (S3 API) and :9001 (console), creates the `warehouse` bucket |
 | `catalog.py` | How to connect: Postgres URI + S3 settings, `get_catalog()` |
-| `events_table.py` | What the example table `learn.events` looks like: schema, partitioning, `make_events()` |
+| `readings_table.py` | What the example table `learn.readings` (sensor temperatures) looks like: schema, partitioning, `make_readings()` |
 | `show.py` | Read-only printing helpers: catalog row in Postgres, files in RustFS |
 | `step1_create_table.py` | Create (or re-create) the empty table |
 | `step2_append.py` | Two appends → two commits |
