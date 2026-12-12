@@ -7,7 +7,7 @@ Learning Apache Iceberg with PyIceberg and RustFS (S3-compatible) storage, with 
 | Catalog | PostgreSQL, accessed directly by PyIceberg | Polaris, an Iceberg REST catalog (HTTP), storing its state in Postgres |
 | S3 credentials | RustFS admin keys, in `.pyiceberg.yaml` | none in the config: Polaris vends temporary ones per table |
 | Tables stored under | `s3://warehouse/iot/...` | `s3://warehouse/polaris/iot/...` |
-| Extras | | DuckDB queries the same table with SQL |
+| Extras | | DuckDB queries and inserts into the same table with SQL |
 
 The scripts contain no catalog logic: they call `load_catalog()`, and **`.pyiceberg.yaml`** decides
 which catalog that is. Switch by editing one line:
@@ -58,6 +58,7 @@ polaris/                     Polaris-only extras: always use the polaris catalog
   settings.py                Polaris URL and credentials, read from .pyiceberg.yaml
   setup_catalog.py           creates the catalog `lab` and its grants (Polaris management API); safe to re-run
   duckdb_queries.py          SQL queries on the table with DuckDB, through Polaris (read-only)
+  duckdb_insert.py           INSERT rows with DuckDB, through Polaris (writes)
 ```
 
 Run the steps in order (`python step1_create_table.py`, then step 2, …) or all at once with
