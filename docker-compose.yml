@@ -9,6 +9,9 @@
 #   - polaris   -> Iceberg REST catalog on :8181, storing its state in the same Postgres database
 #                  (schema polaris_schema, separate from the SQL catalog's tables in public)
 #
+# Optional, with `docker compose --profile trino up -d`:
+#   - trino     -> SQL query engine on :8080, with catalogs `sql` and `polaris` (see trino/catalog/)
+#
 # Credentials are for local experiments only.
 
 services:
@@ -122,6 +125,21 @@ services:
       timeout: 10s
       retries: 30
       start_period: 10s
+
+  trino:
+    # SQL engine with two catalogs, one per file in trino/catalog/: `sql` (Postgres) and `polaris` (REST)
+    image: trinodb/trino:484
+    container_name: iceberg-trino
+    profiles: ["trino"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+    ports:
+      - "8080:8080" # SQL endpoint + web UI
+    volumes:
+      - ./trino/catalog:/etc/trino/catalog:ro
 
 volumes:
   postgres-data:

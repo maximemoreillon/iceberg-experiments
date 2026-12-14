@@ -59,6 +59,10 @@ polaris/                     Polaris-only extras: always use the polaris catalog
   setup_catalog.py           creates the catalog `lab` and its grants (Polaris management API); safe to re-run
   duckdb_queries.py          SQL queries on the table with DuckDB, through Polaris (read-only)
   duckdb_insert.py           INSERT rows with DuckDB, through Polaris (writes)
+
+trino/catalog/               Trino's catalogs, one file each (profile `trino`)
+  sql.properties             the Postgres catalog (Trino calls it the JDBC catalog)
+  polaris.properties         the Polaris catalog `lab`, with vended S3 credentials
 ```
 
 Run the steps in order (`python step1_create_table.py`, then step 2, …) or all at once with
@@ -76,3 +80,35 @@ is actually stored:
 - `sql`: `docker exec -it iceberg-postgres psql -U iceberg -c "SELECT * FROM iceberg_tables;"`
 - `polaris`: `docker exec -it iceberg-postgres psql -U iceberg -c "SELECT name, internal_properties ->> 'metadata-location' FROM polaris_schema.entities;"`
 - the files: RustFS console at http://localhost:9001 (`rustfsadmin` / `rustfsadmin`)
+
+## Trino
+
+Trino is a distributed SQL engine (a server, unlike DuckDB which runs inside your Python process).
+It sees **both** catalogs at once, as `sql` and `polaris`, so the same table is `sql.iot.sensor_readings`
+or `polaris.iot.sensor_readings`. Run the steps first so the tables exist.
+
+```bash
+docker compose --profile trino up -d                    # Trino on :8080 (sql catalog only needs the base stack)
+docker compose --profile polaris --profile trino up -d  # ... with Polaris too
+docker exec -it iceberg-trino trino                     # interactive SQL shell
+```
+
+Web UI (running and past queries): http://localhost:8080 (any user name, no password).
+
+Things to try in the shell:
+
+```sql
+SHOW SCHEMAS FROM sql;
+SELECT * FROM sql.iot.sensor_readings ORDER BY ts;
+INSERT INTO polaris.iot.sensor_readings VALUES ('trino', TIMESTAMP '2026-12-14 12:00:00', 21.0);
+
+-- Iceberg metadata tables: note the quotes around the name
+SELECT snapshot_id, operation, summary FROM sql.iot."sensor_readings$snapshots" ORDER BY committed_at;
+SELECT file_path, record_count FROM sql.iot."sensor_readings$files";
+
+-- time travel
+SELECT * FROM sql.iot.sensor_readings FOR VERSION AS OF <snapshot_id>;
+```
+
+Writes from Trino are ordinary Iceberg commits: run `python step4_query.py` afterwards and PyIceberg sees them.
+Trino reaches Postgres, Polaris and RustFS by their Docker names (`postgres`, `polaris`, `rustfs`), not `localhost`.
